@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шахматное поле 9x9</title>
+    <style>
+        body { 
+            background-color: #262421; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        
+        
+        .board-container { 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5); 
+            border-radius: 4px; 
+            overflow: hidden; 
+            width: 95vw; 
+            max-width: 600px; 
+            aspect-ratio: 1/1; 
+            position: relative; 
+        }
+        
+        .grid-layer { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            display: grid; 
+            grid-template-columns: repeat(9, 1fr); 
+            grid-template-rows: repeat(9, 1fr); 
+            z-index: 1; 
+        }
+
+        .pieces-layer { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            z-index: 10; 
+            pointer-events: none; 
+        }
+
+        .inventory-zone {
+            width: 95vw;
+            max-width: 600px;
+            margin: 10px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .inventory-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            border-radius: 12px;
+            background: rgba(255,255,255,0.05);
+            min-height: 60px;
+        }
+        .inventory-title {
+            color: #f0f0d6;
+            font-size: 0.88rem;
+            white-space: nowrap;
+        }
+        .inventory-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            flex: 1;
+        }
+        .inventory-item {
+            width: 48px;
+            height: 48px;
+            background-color: #ebecd0;
+            background-size: 70%;
+            background-position: center;
+            background-repeat: no-repeat;
+            border-radius: 10px;
+            border: 2px solid rgba(63, 255, 63, 0.2);
+            cursor: pointer;
+            position: relative;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+        .inventory-item.selected {
+            border-color: #3fff3f;
+            box-shadow: 0 0 16px rgba(63, 255, 63, 0.9), inset 0 0 10px rgba(63, 255, 63, 0.35);
+            outline: 2px solid rgba(63, 255, 63, 0.35);
+            outline-offset: 2px;
+            background-color: #f6ffe6;
+        }
+        .inventory-count {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            color: #222;
+            background: rgba(255,255,255,0.9);
+            border-radius: 8px;
+            padding: 1px 4px;
+        }
+        .inventory-empty {
+            color: #bbb;
+            font-size: 0.85rem;
+        }
+        
+        .square { 
+            width: 100%; 
+            height: 100%; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            position: relative; 
+        }
+        
+        .light { background-color: #ebecd0; }
+        .dark { background-color: #739552; }
+
+        .selected { background-color: #f6f669 !important; }
+        .last-move { background-color: rgba(255, 255, 0, 0.4) !important; }
+        .check-square { background: radial-gradient(circle, rgba(255,0,0,0.8) 20%, transparent 80%); }
+        .hint-dot { 
+            width: 25%; 
+            height: 25%; 
+            background-color: rgba(0,0,0,0.2); 
+            border-radius: 50%; 
+            pointer-events: none; 
+            z-index: 5; 
+        }
+        .capture-ring { 
+            width: 80%; 
+            height: 80%; 
+            border: 4px solid rgba(0,0,0,0.2); 
+            border-radius: 50%; 
+            position: absolute; 
+            box-sizing: border-box; 
+            pointer-events: none; 
+            z-index: 5; 
+        }
+        .drop-dot {
+            width: 40%;
+            height: 40%;
+            background-color: rgba(63,255,63,0.18);
+            border-radius: 50%;
+            border: 3px solid rgba(63,255,63,0.95);
+            pointer-events: none;
+            z-index: 5;
+        }
+        
+        .coord { 
+            position: absolute; 
+            font-size: 9px; 
+            font-weight: bold; 
+            pointer-events: none; 
+        }
+        .coord-rank { 
+            top: 2px; 
+            left: 2px; 
+            color: #739552; 
+        }
+        .coord-file { 
+            bottom: 2px; 
+            right: 2px; 
+            color: #ebecd0; 
+        }
+
+        .piece { 
+            width: calc(100% / 9); 
+            height: calc(100% / 9); 
+            background-size: 85%; 
+            background-repeat: no-repeat; 
+            background-position: center; 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            cursor: grab; 
+            transition: transform 0.2s ease-in-out; 
+            will-change: transform; 
+            pointer-events: none; 
+            z-index: 20;
+        }
+        .piece.dragging { 
+            cursor: grabbing; 
+            z-index: 100; 
+            transition: none; 
+        }
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.2s ease-in-out;
+        }
+        .modal-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .promotion-box {
+            background: #302e2b;
+            padding: 16px;
+            border-radius: 12px;
+            display: flex;
+            gap: 14px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+        }
+        .promo-piece {
+            width: 72px;
+            height: 72px;
+            background-color: #ebecd0;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+            background-size: 70%;
+            background-repeat: no-repeat;
+            background-position: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+
+        .victory-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        .victory-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .victory-modal {
+            background: linear-gradient(145deg, #1a1a1a 0%, #2d2d2d 100%);
+            border: 2px solid #ffffff;
+            border-radius: 20px;
+            padding: 40px 35px 30px;
+            max-width: 420px;
+            width: 90%;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+        }
+        .victory-overlay.active .victory-modal {
+            transform: scale(1);
+        }
+        @keyframes rotateGlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .victory-crown {
+            font-size: 4rem;
+            margin-bottom: 10px;
+            animation: floatCrown 2s ease-in-out infinite;
+            position: relative;
+            z-index: 1;
+        }
+        @keyframes floatCrown {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+        }
+        .victory-title {
+            color: #c9a84c;
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin: 0 0 8px 0;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            position: relative;
+            z-index: 1;
+        }
+        .victory-subtitle {
+            color: #ffffff;
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin: 0 0 8px 0;
+            position: relative;
+            z-index: 1;
+        }
+        .victory-winner {
+            color: #ffffff;
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin: 0 0 25px 0;
+            position: relative;
+            z-index: 1;
+        }
+
+        .victory-winner span {
+            color: #ffffff;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.6);
+        }
+        .victory-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            position: relative;
+            z-index: 1;
+        }
+        .victory-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 2px solid rgb(255, 255, 255);
+            background: rgba(255, 255, 255, 0.979);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-size: 26px 26px;
+            background-repeat: no-repeat;
+            background-position: center;
+            position: relative;
+        }
+        .victory-btn:active {
+            transform: translateY(0) scale(0.93);
+            transition: all 0.1s ease;
+        }
+        .victory-btn-label {
+            position: absolute;
+            bottom: -22px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffffff;
+            font-size: 0.7rem;
+            white-space: nowrap;
+        }
+        #restartBtn {
+            background-image: url('https://cdn-icons-png.flaticon.com/128/3524/3524384.png');
+        }
+        #menuBtn {
+            background-image: url('https://cdn-icons-png.flaticon.com/128/5198/5198668.png');
+        }
+        .confetti-particle {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            z-index: 301;
+            pointer-events: none;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(-100vh) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(110vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="inventory-zone">
+        <div class="inventory-row">
+            <div id="blackInventoryContainer" class="inventory-list"></div>
+        </div>
+    </div>
+    <div class="board-container" id="boardContainer">
+        <div id="gridLayer" class="grid-layer"></div>
+        <div id="pieceLayer" class="pieces-layer"></div>
+    </div>
+    <div class="inventory-zone">
+        <div class="inventory-row">
+            <div id="whiteInventoryContainer" class="inventory-list"></div>
+        </div>
+    </div>
+    <div id="promotionModal" class="modal-overlay">
+        <div class="promotion-box" id="promotionOptions"></div>
+    </div>
+    <div id="victoryOverlay" class="victory-overlay">
+        <div class="victory-modal">
+            <img src="https://i.ibb.co/nN0QCYH1/c988595c-ef1a-4806-a923-55f49c4800f1.png" class="victory-image" width="300">
+            <h2 class="victory-title">Мат!</h2>
+            <p class="victory-subtitle">Побеждают</p>
+            <p class="victory-winner"><span id="victoryWinner">Белые</span></p>
+            <div class="victory-divider"></div>
+            <div class="victory-buttons">
+                <button class="victory-btn" id="restartBtn">
+                    <span class="victory-btn-label">Реванш</span>
+                </button>
+                <button class="victory-btn" id="menuBtn">
+                    <span class="victory-btn-label">Меню</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        PIECES = {
+            w: { p: 'https://i.ibb.co/8gWLXDWR/Shogi-pawn-no-bg-HD-carve-photos.png', a: 'https://i.ibb.co/bgbktfJ1/a4rm8zvebhrmw0cy5ctsyc3b5c-preview-0-ezremove.png', n: 'https://i.ibb.co/RpTZMkgt/pf47g9amenrmt0cy5cvsav8shm-preview-0-ezremove.png', s: 'https://i.ibb.co/fVyRwJdn/image.png', g: 'https://i.ibb.co/TxB4H5sq/image.png', k: 'https://i.ibb.co/7dZh1k6S/image.png', r: "https://i.ibb.co/zVwCyWCJ/image.png", b: "https://i.ibb.co/SXKyYKtT/image.png", rr: "https://i.ibb.co/zWyVxMQk/Shogi-rook-p.png", br: "https://i.ibb.co/SDz7czkK/Shogi-bishop-p.png" },
+            b: { p: 'https://i.ibb.co/8gWLXDWR/Shogi-pawn-no-bg-HD-carve-photos.png', a: 'https://i.ibb.co/bgbktfJ1/a4rm8zvebhrmw0cy5ctsyc3b5c-preview-0-ezremove.png', n: 'https://i.ibb.co/RpTZMkgt/pf47g9amenrmt0cy5cvsav8shm-preview-0-ezremove.png', s: 'https://i.ibb.co/fVyRwJdn/image.png', g: 'https://i.ibb.co/TxB4H5sq/image.png', k: 'https://i.ibb.co/7dZh1k6S/image.png', r: "https://i.ibb.co/zVwCyWCJ/image.png", b: "https://i.ibb.co/SXKyYKtT/image.png", rr: "https://i.ibb.co/zWyVxMQk/Shogi-rook-p.png", br: "https://i.ibb.co/SDz7czkK/Shogi-bishop-p.png" }
+        }
+
+        let board = []
+        let turn = 'w'
+        let selectedSquare = null
+        let selectedInventoryPiece = null
+        let legalMoves = []
+        let lastMove = null
+        let isGameOver = false
+        let pieceElements = {}
+        let inventory = { w: [], b: [] }
+        const BOARD_SIZE = 9
+
+        function getPieceColor(p) { return p ? (p === p.toUpperCase() ? 'w' : 'b') : null }
+        function getPieceType(p) { return p ? p.toLowerCase() : null }
+        function onBoard(r, c) { return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE }
+
+        function getBasePieceType(pieceType) {
+            if (!pieceType) return null
+            if (pieceType === 'g') return 'p'
+            if (pieceType === 'rr') return 'r'
+            if (pieceType === 'br') return 'b'
+            return pieceType
+        }
+
+        function countInventoryPieces(color) {
+            return inventory[color].reduce((counts, type) => {
+                counts[type] = (counts[type] || 0) + 1
+                return counts
+            }, {})
+        }
+
+        function selectInventoryPiece(type, color) {
+            if (turn !== color) return
+            if (selectedInventoryPiece && selectedInventoryPiece.type === type && selectedInventoryPiece.color === color) {
+                selectedInventoryPiece = null
+            } else {
+                selectedInventoryPiece = { type, color }
+                selectedSquare = null
+                legalMoves = []
+            }
+            renderInventory()
+            highlightSquares()
+        }
+
+        function canDropPiece(type, color, row, col) {
+            if (board[row][col]) return false
+            const enemyLastRow = color === 'w' ? 0 : BOARD_SIZE - 1
+            if (type === 'p') {
+                if (row === enemyLastRow) return false
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                    const other = board[r][col]
+                    if (other && getPieceColor(other) === color && getPieceType(other) === 'p') return false
+                }
+            }
+            if (type === 'n' || type === 'a') {
+                if (row === enemyLastRow) return false
+            }
+            return true
+        }
+
+        function getDropSquaresForSelected() {
+            if (!selectedInventoryPiece) return []
+            const { type, color } = selectedInventoryPiece
+            const res = []
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (canDropPiece(type, color, r, c)) res.push({ r, c })
+                }
+            }
+            return res
+        }
+
+        function renderInventory() {
+            const whiteContainer = document.getElementById('whiteInventoryContainer')
+            const blackContainer = document.getElementById('blackInventoryContainer')
+            const lists = [ ['w', whiteContainer], ['b', blackContainer] ]
+            lists.forEach(([color, container]) => {
+                container.innerHTML = ''
+                const counts = countInventoryPieces(color)
+                const types = Object.keys(counts)
+                if (types.length === 0) {
+                    const empty = document.createElement('div')
+                    container.appendChild(empty)
+                    return
+                }
+                types.forEach(type => {
+                    const item = document.createElement('div')
+                    item.className = 'inventory-item'
+                    item.style.backgroundImage = `url('${PIECES[color][type]}')`
+                    item.dataset.type = type
+                    item.dataset.color = color
+                    if (type === 'p') item.style.backgroundSize = '60%'
+                    if (type === 'a' || type === 'n' || type === 'rr' || type === 'br') item.style.backgroundSize = '70%'
+                    if (type === 'k') item.style.backgroundSize = '105%'
+                    if (selectedInventoryPiece && selectedInventoryPiece.color === color && selectedInventoryPiece.type === type) {
+                        item.classList.add('selected')
+                    }
+                    item.onclick = (e) => { e.stopPropagation(); selectInventoryPiece(type, color) }
+                    if (counts[type] > 1) {
+                        const badge = document.createElement('span')
+                        badge.className = 'inventory-count'
+                        badge.textContent = counts[type]
+                        item.appendChild(badge)
+                    }
+                    container.appendChild(item)
+                })
+            })
+        }
+
+        function placeInventoryPiece(row, col) {
+            if (!selectedInventoryPiece) return false
+            const { type, color } = selectedInventoryPiece
+            if (!canDropPiece(type, color, row, col)) return false
+            const pieceCode = color === 'w' ? type.toUpperCase() : type
+            board[row][col] = pieceCode
+            const index = inventory[color].indexOf(type)
+            if (index !== -1) inventory[color].splice(index, 1)
+            selectedInventoryPiece = null
+            ensurePieceElement(row, col)
+            lastMove = { from: { r: row, c: col }, to: { r: row, c: col }, piece: board[row][col] }
+            selectedSquare = null
+            legalMoves = []
+            renderInventory()
+            finishTurn(row, col, { r: row, c: col })
+            return true
+        }
+
+        function createBoard() {
+            const gridLayer = document.getElementById('gridLayer');
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const square = document.createElement('div');
+                    const isDark = (row + col) % 2 === 1;
+                    square.className = `square ${isDark ? 'dark' : 'light'}`;
+                    square.id = `sq-${row}-${col}`;
+
+                    if (col === 0) {
+                        const rank = document.createElement('span');
+                        rank.className = 'coord coord-rank';
+                        rank.textContent = BOARD_SIZE - row;
+                        square.appendChild(rank);
+                    }
+                    if (row === BOARD_SIZE - 1) {
+                        const file = document.createElement('span');
+                        file.className = 'coord coord-file';
+                        file.textContent = String.fromCharCode(97 + col);
+                        square.appendChild(file);
+                    }
+                    square.addEventListener('click', () => handleSquareClick(row, col));
+                    gridLayer.appendChild(square);
+                }
+            }
+        }
+
+        function initBoard() {
+            board = [
+                ['a','n','s','g','k','g','s','n','a'],
+                [null,'r',null,null,null,null,null,'b',null],
+                ['p','p','p','p','p','p','p','p','p'],
+                [null,null,null,null,null,null,null,null,null],
+                [null,null,null,null,null,null,null,null,null],
+                [null,null,null,null,null,null,null,null,null],
+                ['P','P','P','P','P','P','P','P','P'],
+                [null,'B',null, null,null,null,null,'R',null],
+                ['A','N','S','G','K','G','S','N','A']
+            ].map(row => [...row]);
+
+            turn = 'w'
+            selectedSquare = null
+            selectedInventoryPiece = null
+            legalMoves = []
+            lastMove = null
+            isGameOver = false
+            pieceElements = {}
+            inventory = { w: [], b: [] }
+            
+            document.getElementById('pieceLayer').innerHTML = ''
+            syncPieces()
+            renderInventory()
+        }
+
+        function syncPieces() {
+            const layer = document.getElementById('pieceLayer')
+            layer.innerHTML = ''
+            pieceElements = {}
+            for(let r = 0; r < BOARD_SIZE; r++) {
+                for(let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c]) ensurePieceElement(r, c)
+                }
+            }
+            highlightSquares()
+        }
+
+        function ensurePieceElement(r, c) {
+            const code = board[r][c]
+            if (!code) return
+            const key = `${r}-${c}`
+            if (!pieceElements[key]) {
+                const div = document.createElement('div')
+                const color = getPieceColor(code)
+                const type = getPieceType(code)
+                div.className = 'piece'
+                div.style.backgroundImage = `url('${PIECES[color][type]}')`
+                if (type === 'p') div.style.backgroundSize = '60%'
+                if (type === 'a') div.style.backgroundSize = '70%'
+                if (type === 'n') div.style.backgroundSize = '70%'
+                if (type === 'k') div.style.backgroundSize = '105%'
+                if (type === 'rr' || type === 'br') div.style.backgroundSize = '70%'
+                
+                let rotation = ''
+                if (color == 'b') {
+                    rotation = ' rotate(180deg)'
+                }
+                div.style.transform = `translate(${c * 100}%, ${r * 100}%)${rotation}`
+                document.getElementById('pieceLayer').appendChild(div)
+                pieceElements[key] = div
+            }
+        }
+
+        function removePieceElement(r, c) {
+            key = `${r}-${c}`
+            if (pieceElements[key]) {
+                pieceElements[key].remove()
+                delete pieceElements[key]
+            }
+        }
+
+        function getRotationFromTransform(transform) {
+            const match = transform.match(/rotate\([^)]*\)$/)
+            return match ? ` ${match[0]}` : ''
+        }
+
+        function updatePieceElement(fromR, fromC, toR, toC) {
+            const fromKey = `${fromR}-${fromC}`
+            const toKey = `${toR}-${toC}`
+            const el = pieceElements[fromKey]
+            if (el) {
+                const rotation = getRotationFromTransform(el.style.transform)
+                el.style.transform = `translate(${toC * 100}%, ${toR * 100}%)${rotation}`
+                const code = board[toR][toC]
+                if (code) {
+                    const color = getPieceColor(code)
+                    const type = getPieceType(code)
+                    el.style.backgroundImage = `url('${PIECES[color][type]}')`
+                }
+                pieceElements[toKey] = el
+                delete pieceElements[fromKey]
+            } else {
+                ensurePieceElement(toR, toC)
+            }
+        }
+
+        function showPromotionModal(pieceCode, color, promotionType, callback) {
+            const modal = document.getElementById('promotionModal')
+            const container = document.getElementById('promotionOptions')
+            container.innerHTML = ''
+
+            const currentType = getPieceType(pieceCode)
+            const currentPieceDiv = document.createElement('div')
+            currentPieceDiv.className = 'promo-piece'
+            currentPieceDiv.style.backgroundImage = `url('${PIECES[color][currentType]}')`
+            currentPieceDiv.title = 'Остаться прежней фигурой'
+            currentPieceDiv.onclick = () => {
+                modal.classList.remove('active')
+                callback(false)
+            }
+            container.appendChild(currentPieceDiv)
+
+            const promoDiv = document.createElement('div')
+            promoDiv.className = 'promo-piece'
+            promoDiv.style.backgroundImage = `url('${PIECES[color][promotionType]}')`
+            promoDiv.title = `Промотировать в ${promotionType.toUpperCase()}`
+            promoDiv.onclick = () => {
+                modal.classList.remove('active')
+                callback(true)
+            }
+            container.appendChild(promoDiv)
+
+            modal.classList.add('active')
+        }
+
+        function animatePieceMove(fromR, fromC, toR, toC, callback) {
+            const fromKey = `${fromR}-${fromC}`
+            const el = pieceElements[fromKey]
+            if (el) {
+                const rotation = getRotationFromTransform(el.style.transform)
+                el.getBoundingClientRect()
+                el.style.transform = `translate(${toC * 100}%, ${toR * 100}%)${rotation}`
+                setTimeout(callback, 200)
+            } else {
+                callback()
+            }
+        }
+
+        function getPseudoMoves(r, c, currentBoard) {
+            const piece = currentBoard[r][c]
+            if (!piece) return []
+            const type = getPieceType(piece)
+            const color = getPieceColor(piece)
+            const moves = []
+
+            if (type === 'p') {
+                const dir = color === 'w' ? -1 : 1
+                if (onBoard(r+dir, c)) {
+                    const target = currentBoard[r+dir][c]
+                    if (!target || getPieceColor(target) !== color) {
+                        moves.push({r: r+dir, c: c})
+                    }
+                }
+            } else if (type === 'g') {
+                const forward = color === 'w' ? -1 : 1
+                const offsets = [
+                    [forward, 0],
+                    [forward, -1],
+                    [forward, 1],
+                    [0, -1],
+                    [0, 1],
+                    [-forward, 0]
+                ]
+                offsets.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc
+                    if (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target || getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                    }
+                })
+            } else if (type === 's') {
+                const forward = color === 'w' ? -1 : 1
+                const back = -forward
+                const offsets = [
+                    [forward, -1],
+                    [forward, 0],
+                    [forward, 1],
+                    [back, -1],
+                    [back, 1]
+                ]
+                offsets.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc
+                    if (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target || getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                    }
+                })
+            } else if (type === 'n') {
+                const forward = color === 'w' ? -2 : 2
+                const offsets = [[forward, -1], [forward, 1]]
+                offsets.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc
+                    if (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target || getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                    }
+                })
+            } else if (type === 'k') {
+                const offsets = [[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]]
+                offsets.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc
+                    if (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target || getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                    }
+                })
+            } else if (type === 'a') {
+                const forward = color === 'w' ? -1 : 1
+                let nr = r + forward, nc = c
+                while (onBoard(nr, nc)) {
+                    const target = currentBoard[nr][nc]
+                    if (!target || getPieceColor(target) !== color) {
+                        moves.push({r: nr, c: nc})
+                    }
+                    if (target) break
+                    nr += forward
+                }
+            } else if (type === 'rr') {
+                const rookDirs = [[0,1],[0,-1],[1,0],[-1,0]]
+                rookDirs.forEach(([dr, dc]) => {
+                    let nr = r + dr, nc = c + dc
+                    while (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target) {
+                            moves.push({r: nr, c: nc})
+                        } else {
+                            if (getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                            break
+                        }
+                        nr += dr; nc += dc
+                    }
+                })
+                const diagOffsets = [[1,1],[1,-1],[-1,1],[-1,-1]]
+                diagOffsets.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc
+                    if (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target || getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                    }
+                })
+            } else if (type === 'br') {
+                const bishopDirs = [[1,1],[1,-1],[-1,1],[-1,-1]]
+                bishopDirs.forEach(([dr, dc]) => {
+                    let nr = r + dr, nc = c + dc
+                    while (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target) {
+                            moves.push({r: nr, c: nc})
+                        } else {
+                            if (getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                            break
+                        }
+                        nr += dr; nc += dc
+                    }
+                })
+                const orthoOffsets = [[0,1],[0,-1],[1,0],[-1,0]]
+                orthoOffsets.forEach(([dr, dc]) => {
+                    const nr = r + dr, nc = c + dc
+                    if (onBoard(nr, nc)) {
+                        const target = currentBoard[nr][nc]
+                        if (!target || getPieceColor(target) !== color) moves.push({r: nr, c: nc})
+                    }
+                })
+            } else if (type === 'r') {
+    const rookDirs = [[0,1],[0,-1],[1,0],[-1,0]];
+    rookDirs.forEach(([dr, dc]) => {
+        let nr = r + dr, nc = c + dc;
+        while (onBoard(nr, nc)) {
+            const target = currentBoard[nr][nc];
+            if (!target) moves.push({r: nr, c: nc});
+            else {
+                if (getPieceColor(target) !== color) moves.push({r: nr, c: nc});
+                break;
+            }
+            nr += dr; nc += dc;
+        }
+    });
+} else if (type === 'b') {
+    const bishopDirs = [[1,1],[1,-1],[-1,1],[-1,-1]];
+    bishopDirs.forEach(([dr, dc]) => {
+        let nr = r + dr, nc = c + dc;
+        while (onBoard(nr, nc)) {
+            const target = currentBoard[nr][nc];
+            if (!target) moves.push({r: nr, c: nc});
+            else {
+                if (getPieceColor(target) !== color) moves.push({r: nr, c: nc});
+                break;
+            }
+            nr += dr; nc += dc;
+        }
+    });
+}
+            return moves
+        }
+
+        function isSquareAttacked(r, c, opponentColor, currentBoard) {
+            const knightMoves = opponentColor === 'w' ? [[-2,-1],[-2,1]] : [[2,-1],[2,1]]
+            for (let m of knightMoves) {
+                const nr = r + m[0], nc = c + m[1]
+                if (onBoard(nr, nc)) {
+                    const p = currentBoard[nr][nc]
+                    if (p && getPieceColor(p) === opponentColor && getPieceType(p) === 'n') return true
+                }
+            }
+            const arrowDirs = opponentColor === 'w' ? [[1, 0]] : [[-1, 0]]
+            for (let d of arrowDirs) {
+                let nr = r + d[0], nc = c + d[1]
+                while (onBoard(nr, nc)) {
+                    const p = currentBoard[nr][nc]
+                    if (p) {
+                        if (getPieceColor(p) === opponentColor && getPieceType(p) === 'a') return true
+                        break
+                    }
+                    nr += d[0]; nc += d[1]
+                }
+            }
+
+            const dirs = [[0,1,'rq'],[0,-1,'rq'],[1,0,'rq'],[-1,0,'rq'],[1,1,'bq'],[1,-1,'bq'],[-1,1,'bq'],[-1,-1,'bq']]
+            const goldOffsets = opponentColor === 'w'
+                ? [[-1,0],[-1,-1],[-1,1],[0,-1],[0,1],[1,0]]
+                : [[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0]]
+
+            for (let d of dirs) {
+                let nr = r + d[0], nc = c + d[1], dist = 0
+                while (onBoard(nr, nc)) {
+                    dist++
+                    const p = currentBoard[nr][nc]
+                    if (p) {
+                        if (getPieceColor(p) === opponentColor) {
+                            const type = getPieceType(p)
+                            if (d[2].includes(type) || (type === 'rr' && d[2] === 'rq') || (type === 'br' && (d[2] === 'bq' || (d[2] === 'rq' && dist === 1)))) return true
+                            if (dist === 1 && type === 'k') return true
+                            if (dist === 1 && type === 'g') {
+                                if (goldOffsets.some(off => off[0] === d[0] && off[1] === d[1])) return true
+                            }
+                            if (dist === 1 && type === 's') {
+                                const silverOffsets = opponentColor === 'w'
+                                    ? [[-1,-1],[-1,0],[-1,1],[1,-1],[1,1]]
+                                    : [[1,-1],[1,0],[1,1],[-1,-1],[-1,1]]
+                                if (silverOffsets.some(off => off[0] === d[0] && off[1] === d[1])) return true
+                            }
+                            if (dist === 1 && type === 'rr') {
+                                const diagOffsets = [[1,1],[1,-1],[-1,1],[-1,-1]]
+                                if (diagOffsets.some(off => off[0] === d[0] && off[1] === d[1])) return true
+                            }
+                            if (dist === 1 && type === 'p') {
+                                if (opponentColor === 'w' && d[0] === -1 && d[1] === 0) return true
+                                if (opponentColor === 'b' && d[0] === 1 && d[1] === 0) return true
+                            }
+                        }
+                        break
+                    }
+                    nr += d[0]; nc += d[1]
+                }
+            }
+            return false
+        }
+
+        function isKingInCheck(color, currentBoard) {
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    const p = currentBoard[r][c]
+                    if (p && getPieceType(p) === 'k' && getPieceColor(p) === color) {
+                        return isSquareAttacked(r, c, color === 'w' ? 'b' : 'w', currentBoard)
+                    }
+                }
+            }
+            return false
+        }
+
+        function getLegalMovesForSquare(r, c, currentBoard) {
+            const pseudos = getPseudoMoves(r, c, currentBoard)
+            return pseudos
+        }
+
+        function hasAnyLegalMoves(color, currentBoard) {
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    const p = currentBoard[r][c]
+                    if (p && getPieceColor(p) === color) {
+                        if (getLegalMovesForSquare(r, c, currentBoard).length > 0) return true
+                    }
+                }
+            }
+            return false
+        }
+
+        function handleSquareClick(r, c) {
+            if (isGameOver) return
+            const clickedPiece = board[r][c]
+            const isOwnPiece = clickedPiece && getPieceColor(clickedPiece) === turn
+            const move = legalMoves.find(m => m.r === r && m.c === c)
+
+            if (move) {
+                executeMove(selectedSquare.r, selectedSquare.c, move)
+                return
+            }
+            if (selectedInventoryPiece) {
+                if (placeInventoryPiece(r, c)) return
+            }
+            if (isOwnPiece) {
+                selectedSquare = {r, c}
+                legalMoves = getLegalMovesForSquare(r, c, board)
+                highlightSquares()
+            } else {
+                selectedSquare = null
+                legalMoves = []
+                highlightSquares()
+            }
+        }
+
+        function isInEnemyCamp(color, row) {
+            return color === 'w' ? row <= 2 : row >= BOARD_SIZE - 3
+        }
+
+        function executeMove(fromR, fromC, move) {
+            const piece = board[fromR][fromC]
+            const target = board[move.r][move.c]
+            const type = getPieceType(piece)
+            const color = getPieceColor(piece)
+
+            animatePieceMove(fromR, fromC, move.r, move.c, () => {
+                board[move.r][move.c] = piece
+                board[fromR][fromC] = null
+                if (target) {
+                    removePieceElement(move.r, move.c)
+                    const originalType = getBasePieceType(getPieceType(target))
+                    inventory[color].push(originalType)
+                    renderInventory()
+                }
+                
+                if (move.enPassant) {
+                    board[fromR][move.c] = null
+                    removePieceElement(fromR, move.c)
+                }
+
+                if (type === 'p') {
+                    const promotZone = color === 'w' ? [0, 1, 2] : [BOARD_SIZE - 1, BOARD_SIZE - 2, BOARD_SIZE - 3]
+                    if (promotZone.includes(move.r)) {
+                        board[move.r][move.c] = color === 'w' ? 'G' : 'g'
+                    }
+                }
+
+                const startedInEnemyCamp = isInEnemyCamp(color, fromR)
+                const endedInEnemyCamp = isInEnemyCamp(color, move.r)
+                const isRookCampTransition = type === 'r' && startedInEnemyCamp !== endedInEnemyCamp
+                const isBishopCampTransition = type === 'b' && startedInEnemyCamp !== endedInEnemyCamp
+                const isEnemyCampPromotion = (type === 'n' || type === 's' || type === 'a') && isInEnemyCamp(color, move.r)
+                const isAutoPromotionLastRank = (type === 'n' || type === 'a') && ((color === 'w' && move.r === 0) || (color === 'b' && move.r === BOARD_SIZE - 1))
+                if (isAutoPromotionLastRank) {
+                    board[move.r][move.c] = color === 'w' ? 'G' : 'g'
+                    updatePieceElement(fromR, fromC, move.r, move.c)
+                    finishTurn(fromR, fromC, move)
+                    return
+                }
+
+                if (isRookCampTransition) {
+                    const currentCode = board[move.r][move.c]
+                    showPromotionModal(currentCode, color, 'rr', (promoteToRedRook) => {
+                        if (promoteToRedRook) {
+                            board[move.r][move.c] = color === 'w' ? 'RR' : 'rr'
+                        }
+                        updatePieceElement(fromR, fromC, move.r, move.c)
+                        finishTurn(fromR, fromC, move)
+                    })
+                    return
+                }
+
+                if (isBishopCampTransition) {
+                    const currentCode = board[move.r][move.c]
+                    showPromotionModal(currentCode, color, 'br', (promoteToRedBishop) => {
+                        if (promoteToRedBishop) {
+                            board[move.r][move.c] = color === 'w' ? 'BR' : 'br'
+                        }
+                        updatePieceElement(fromR, fromC, move.r, move.c)
+                        finishTurn(fromR, fromC, move)
+                    })
+                    return
+                }
+
+                if (isEnemyCampPromotion) {
+                    const currentCode = board[move.r][move.c]
+                    showPromotionModal(currentCode, color, 'g', (promoteToGold) => {
+                        if (promoteToGold) {
+                            board[move.r][move.c] = color === 'w' ? 'G' : 'g'
+                        }
+                        updatePieceElement(fromR, fromC, move.r, move.c)
+                        finishTurn(fromR, fromC, move)
+                    })
+                    return
+                }
+
+                updatePieceElement(fromR, fromC, move.r, move.c)
+                finishTurn(fromR, fromC, move)
+            })
+        }
+
+        function finishTurn(fromR, fromC, move) {
+            lastMove = { from: {r: fromR, c: fromC}, to: {r: move.r, c: move.c}, piece: board[move.r][move.c] }
+            turn = turn === 'w' ? 'b' : 'w'
+            selectedSquare = null
+            selectedInventoryPiece = null
+            legalMoves = []
+            renderInventory()
+            checkGameState()
+            highlightSquares()
+        }
+
+        function spawnConfetti() {
+            const colors = ['#c9a84c', '#ff6b6b', '#51cf66', '#339af0', '#f06595', '#ffd43b', '#ffffff']
+            for (let i = 0; i < 60; i++) {
+                setTimeout(() => {
+                    const particle = document.createElement('div')
+                    particle.className = 'confetti-particle'
+                    particle.style.left = Math.random() * 100 + '%'
+                    particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)]
+                    particle.style.width = (Math.random() * 10 + 6) + 'px'
+                    particle.style.height = (Math.random() * 10 + 6) + 'px'
+                    particle.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px'
+                    particle.style.animationDuration = (Math.random() * 3 + 2) + 's'
+                    document.body.appendChild(particle)
+                    setTimeout(() => particle.remove(), 5000)
+                }, i * 30)
+            }
+        }
+
+        function showVictoryModal(winner) {
+            const overlay = document.getElementById('victoryOverlay')
+            const winnerEl = document.getElementById('victoryWinner')
+            winnerEl.textContent = winner === 'w' ? 'Белые' : 'Чёрные'
+            overlay.classList.add('active')
+            spawnConfetti()
+        }
+
+        function checkGameState() {
+            let whiteKingAlive = false
+            let blackKingAlive = false
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    const p = board[r][c]
+                    if (p && getPieceType(p) === 'k') {
+                        if (getPieceColor(p) === 'w') whiteKingAlive = true
+                        if (getPieceColor(p) === 'b') blackKingAlive = true
+                    }
+                }
+            }
+            if (!whiteKingAlive) {
+                isGameOver = true
+                showVictoryModal('b')
+            } else if (!blackKingAlive) {
+                isGameOver = true
+                showVictoryModal('w')
+            }
+        }
+
+        function highlightSquares() {
+            document.querySelectorAll('.selected, .last-move, .check-square, .hint-dot, .capture-ring, .drop-dot').forEach(el => {
+                if(el.classList.contains('hint-dot') || el.classList.contains('capture-ring') || el.classList.contains('drop-dot')) el.remove()
+                else el.classList.remove('selected', 'last-move', 'check-square')
+            })
+            if (lastMove) {
+                document.getElementById(`sq-${lastMove.from.r}-${lastMove.from.c}`)?.classList.add('last-move')
+                document.getElementById(`sq-${lastMove.to.r}-${lastMove.to.c}`)?.classList.add('last-move')
+            }
+            if (selectedSquare) {
+                document.getElementById(`sq-${selectedSquare.r}-${selectedSquare.c}`)?.classList.add('selected')
+            }
+
+            legalMoves.forEach(m => {
+                const sq = document.getElementById(`sq-${m.r}-${m.c}`)
+                if (sq) {
+                    const hintDiv = document.createElement('div')
+                    if (board[m.r][m.c] || m.enPassant) hintDiv.className = 'capture-ring'
+                    else hintDiv.className = 'hint-dot'
+                    sq.appendChild(hintDiv)
+                }
+            })
+            if (selectedInventoryPiece) {
+                const drops = getDropSquaresForSelected()
+                drops.forEach(d => {
+                    const sq = document.getElementById(`sq-${d.r}-${d.c}`)
+                    if (sq) {
+                        const dropDiv = document.createElement('div')
+                        dropDiv.className = 'drop-dot'
+                        sq.appendChild(dropDiv)
+                    }
+                })
+            }
+        }
+
+        document.getElementById('restartBtn').addEventListener('click', () => {
+            document.getElementById('victoryOverlay').classList.remove('active')
+            document.querySelectorAll('.confetti-particle').forEach(p => p.remove())
+            initBoard()
+            syncPieces()
+        })
+
+        document.getElementById('menuBtn').addEventListener('click', () => {
+            window.location.href = 'choosemode.html'
+        })
+
+        createBoard();
+        initBoard();
+    </script>
+</body>
+</html>

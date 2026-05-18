@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Выбор режима шахмат</title>
+    <style>
+        @import url('https://fontsource.org/fonts/inter/css.css');
+
+        :root {
+            --bg-color: #121212;
+            --text-color: #e0e0e0;
+            --accent-color: #ffffff;
+            --drum-bg: #1a1a1a;
+            --item-height: 100px;
+            --visible-items: 5;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            opacity: 0;
+            animation: pageIn 0.8s ease-out 0.2s forwards;
+        }
+
+        @keyframes pageIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        .container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        .selector-panel {
+            width: 350px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: #0a0a0a;
+            border-right: 1px solid #222;
+            position: relative;
+            z-index: 10;
+            padding: 20px 0;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: 1px solid #444;
+            color: #888;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .nav-btn:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .nav-btn:active {
+            transform: scale(0.95);
+        }
+
+        .nav-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        .drum-window {
+            height: calc(var(--item-height) * var(--visible-items));
+            width: 300px;
+            overflow: hidden;
+            position: relative;
+            background: var(--drum-bg);
+            border-radius: 4px;
+        }
+
+        .drum-list {
+            list-style: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+        }
+
+        .drum-item {
+            height: var(--item-height);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #555;
+            transition: color 0.3s, transform 0.3s, opacity 0.3s;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .drum-item.active {
+            color: var(--accent-color);
+            transform: scale(1.1);
+            opacity: 1;
+        }
+
+        .content-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--bg-color);
+            position: relative;
+        }
+
+        .image-section {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            min-height: 0;
+        }
+
+        .mode-image-container {
+            height: auto;
+            aspect-ratio: 1 / 1; 
+            max-height: 45vh;
+            width: auto;
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mode-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+            filter: grayscale(20%);
+        }
+
+        .separator {
+            width: 100%;
+            height: 1px;
+            background-color: #333;
+            margin: 0 40px;
+            flex-shrink: 0;
+        }
+
+        .text-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            text-align: center;
+            min-height: 0;
+        }
+
+        .content-wrapper {
+            max-width: 800px;
+            width: 100%;
+            opacity: 1;
+            transform: translateY(0);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .content-wrapper.fade-out {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        .mode-title {
+            font-size: 2.5rem;
+            color: var(--text-color);
+            margin-bottom: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .mode-desc {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            color: #888;
+            margin-bottom: 30px;
+        }
+
+        .start-btn {
+            background-color: #fff;
+            color: #000;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .start-btn:hover {
+            background-color: #ddd;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255,255,255,0.1);
+        }
+
+        .start-btn:active {
+            transform: translateY(0);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-overlay.open {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            background: #1e1e1e;
+            padding: 40px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            border: 1px solid #333;
+            text-align: center;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: #666;
+            font-size: 24px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .modal-close:hover {
+            color: #fff;
+        }
+
+        .modal h3 {
+            font-size: 1.8rem;
+            margin-bottom: 30px;
+            color: #fff;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+            text-align: left;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 10px;
+            color: #aaa;
+            font-size: 0.9rem;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .radio-option {
+            flex: 1;
+        }
+
+        .radio-option input[type="radio"] {
+            display: none;
+        }
+
+        .radio-option label {
+            display: block;
+            padding: 12px;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .radio-option input[type="radio"]:checked + label {
+            background: #fff;
+            color: #000;
+            border-color: #fff;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            margin-top: -8px;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #444;
+            border-radius: 2px;
+        }
+
+        .range-value {
+            float: right;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #fff;
+            cursor: pointer;
+        }
+
+        .modal-actions {
+            margin-top: 30px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .confirm-btn {
+            background: #fff;
+            color: #000;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .confirm-btn:hover {
+            background: #ddd;
+        }
+
+        .rules-btn {
+            margin-top: 14px;
+            background-color: transparent;
+            color: #fff;
+            border: 1px solid #888;
+        }
+
+        .rules-btn:hover {
+            background-color: rgba(255,255,255,0.08);
+            border-color: #fff;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+            .selector-panel {
+                width: 100%;
+                height: 250px;
+                border-right: none;
+                border-bottom: 1px solid #222;
+                flex-direction: row;
+                gap: 20px;
+            }
+            .controls {
+                flex-direction: row;
+                margin-bottom: 0;
+                order: 2;
+            }
+            .drum-window {
+                order: 1;
+                height: 200px;
+            }
+            :root {
+                --item-height: 80px;
+                --visible-items: 2;
+            }
+            .content-panel {
+                flex-direction: column;
+            }
+            .separator {
+                width: 90%;
+                margin: 0 auto;
+            }
+            .image-section {
+                padding: 20px;
+            }
+            .mode-image-container {
+                max-height: 30vh;
+            }
+            .text-section {
+                padding: 20px;
+            }
+            .mode-title {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="selector-panel">
+        <div class="controls">
+            <button class="nav-btn" id="btn-up" aria-label="Up">
+                <svg viewBox="0 0 24 24"><path d="M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+            </button>
+        </div>
+
+        <div class="drum-window">
+            <ul class="drum-list" id="drum-list">
+            </ul>
+        </div>
+
+        <div class="controls">
+            <button class="nav-btn" id="btn-down" aria-label="Down">
+                <svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <div class="content-panel">
+        <div class="image-section">
+            <div class="mode-image-container">
+                <img src="" alt="Mode Image" class="mode-image" id="mode-img">
+            </div>
+        </div>
+
+        <div class="separator"></div>
+
+        <div class="text-section">
+            <div class="content-wrapper" id="content-wrapper">
+                <h2 class="mode-title" id="mode-title">Loading...</h2>
+                <p class="mode-desc" id="mode-desc">Loading description...</p>
+                <button class="start-btn" id="start-btn">Начать игру</button>
+                <button class="start-btn rules-btn hidden" id="rules-btn" type="button">Правила</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+        <button class="modal-close" id="modal-close">&times;</button>
+        <h3 id="modal-title">Настройки игры</h3>
+        
+        <div id="step-1">
+            <div class="form-group">
+                <label class="form-label">Выберите противника:</label>
+                <div class="radio-group">
+                    <div class="radio-option">
+                        <input type="radio" name="opponent" id="opp-human" value="human" checked>
+                        <label for="opp-human">Человек</label>
+                    </div>
+                    <div class="radio-option">
+                        <input type="radio" name="opponent" id="opp-bot" value="bot">
+                        <label for="opp-bot">Бот</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="confirm-btn" id="btn-next-step">Далее</button>
+            </div>
+        </div>
+
+        <div id="step-human" class="hidden">
+            <div class="form-group">
+                <label class="form-label">Время на партию (минуты): <span class="range-value" id="time-val">5</span></label>
+                <input type="range" id="time-slider" min="1" max="10" value="5" step="1">
+            </div>
+            <div class="form-group">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="time-inc">
+                    <label for="time-inc">Контроль времени +1 секунда за ход</label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="confirm-btn" id="btn-start-human">Начать</button>
+            </div>
+        </div>
+
+        <div id="step-bot" class="hidden">
+            <div class="form-group">
+                <label class="form-label">Сложность бота (ELO): <span class="range-value" id="elo-val">5000</span></label>
+                <input type="range" id="elo-slider" min="100" max="10000" value="5000" step="100">
+            </div>
+            <div class="modal-actions">
+                <button class="confirm-btn" id="btn-start-bot">Начать</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="rules-overlay">
+    <div class="modal">
+        <button class="modal-close" id="rules-close">&times;</button>
+        <h3 id="rules-title">Правила</h3>
+        <div id="rules-body">
+            <p id="rules-intro">Выберите режим, чтобы посмотреть правила.</p>
+            <ul id="rules-list"></ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    modes = [
+        {
+            id: 'сlassical',
+            title: 'Классические шахматы',
+            desc: 'Традиционные шахматы со всем известными правилами. К игре доступны настройки контроля времени, выбор игры между людьми за одним устройством или компьютером, а также возможность настройки добавления времени за ход',
+            image: 'https://i.ibb.co/7Jf2L93D/image.png'
+        },
+        {
+            id: 'segi',
+            title: 'Сёги',
+            desc: 'Сёги - японская разновидность шахмат, которая по своей основе похожа, но отличается глубиной тактики. Главной механикой сёг является возможность возвращать на доску уже съеденные фигуры соперника.',
+            image: 'https://i.ibb.co/2YYFnJ1R/image.png'
+        },
+        {
+            id: '4p',
+            title: 'Шахматы на 4 игрока',
+            desc: 'Модифицированная версия шахмат для 4 игроков, играющих на одной доске.',
+            image: 'https://i.ibb.co/gLJ7jpv7/image.png'
+        },
+        {
+            id: 'puzzle',
+            title: 'Головомки и задачи',
+            desc: 'Режим решения тактических задач',
+            image: 'https://avatars.mds.yandex.net/i?id=4ce7a34628cfa3db0f4663d04c0d075c906a56c1-9066494-images-thumbs&n=13'
+        },
+        {
+            id: '960',
+            title: 'Шахматы Фишера (960)',
+            desc: 'Рандом-шахматы, в которых начальная расстановка фигур генерируется случайным образом.',
+            image: 'https://avatars.mds.yandex.net/i?id=4ce7a34628cfa3db0f4663d04c0d075c906a56c1-9066494-images-thumbs&n=13'
+        },
+        {
+            id: 'go',
+            title: 'Го',
+            desc: 'Китайская настольная игра с глубокой стратегией, появившееся более 2500 лет назад.',
+            image: 'https://avatars.mds.yandex.net/i?id=4ce7a34628cfa3db0f4663d04c0d075c906a56c1-9066494-images-thumbs&n=13'
+        }
+    ];
+
+    let currentIndex = 0;
+    let itemHeight = 100;
+    let visibleItems = 5;
+    let isAnimating = false;
+    let lastDataIndex = -1;
+
+    let drumList = document.getElementById('drum-list');
+    let contentWrapper = document.getElementById('content-wrapper');
+    let modeTitle = document.getElementById('mode-title');
+    let modeDesc = document.getElementById('mode-desc');
+    let modeImg = document.getElementById('mode-img');
+    let btnUp = document.getElementById('btn-up');
+    let btnDown = document.getElementById('btn-down');
+    let startBtn = document.getElementById('start-btn');
+    let rulesBtn = document.getElementById('rules-btn');
+
+    let modalOverlay = document.getElementById('modal-overlay');
+    let modalClose = document.getElementById('modal-close');
+    let step1 = document.getElementById('step-1');
+    let stepHuman = document.getElementById('step-human');
+    let stepBot = document.getElementById('step-bot');
+    let btnNextStep = document.getElementById('btn-next-step');
+    let btnStartHuman = document.getElementById('btn-start-human');
+    let btnStartBot = document.getElementById('btn-start-bot');
+    let rulesOverlay = document.getElementById('rules-overlay');
+    let rulesClose = document.getElementById('rules-close');
+    
+    let timeSlider = document.getElementById('time-slider');
+    let timeVal = document.getElementById('time-val');
+    let eloSlider = document.getElementById('elo-slider');
+    let eloVal = document.getElementById('elo-val');
+    let rulesTitle = document.getElementById('rules-title');
+    let rulesIntro = document.getElementById('rules-intro');
+    let rulesList = document.getElementById('rules-list');
+
+    let rulesContent = {
+        segi: {
+            title: 'Правила Сёги',
+            intro: 'Основные правила и отличия от шахмат:',
+            items: [
+                'Поле 9x9.',
+                'Пешка ходит на одну клетку вперёд; Конь ходит буквой «Г» только вперёд.',
+                'Золотой генерал ходит на одну клетку по вертикали, горизонтали или диагонали вперед; Серебряный генерал ходит на одну клетку вперед или по диагонали назад.',
+                'Некоторые фигуры могут получить улучшение, попадая в последние 3 линии доски соперника.',
+                'Съеденные фигуры возвращаются в игру на стороне игрока.',
+                'Шах не объявляется. Короля можно съесть.',
+                'Рекомендуется посмотреть данное обучение, чтобы вникнуть в правила: <a href=https://xchess.ru/sjogi-yaponskie-shakhmaty-polnye-pravila-igry-istoriya.html>Правила</a>',
+            ]
+        },
+        '4p': {
+            title: 'Правила 4-игроков',
+            intro: 'Особенности четырёхпользовательской версии шахмат:',
+            items: [
+                'Каждый игрок ходит по очереди по часовой стрелке',
+                'Пешки двигаются и берут в соответствии с направлением своего поля',
+                'Пешка может превратиться в другую фигуру, достигнув пред пред последней линии противника, либо достигнув последней',
+                'Мат в этой версии наступает лишь в ход того, кому его поставили',
+                'Рекомендуется посмотреть данное обучающее видео, чтобы вникнуть в правила: <a href=https://www.youtube.com/watch?v=qZjBpLFE-pY>Видео</a>',
+            ]
+        }
+    };
+
+    function init() {
+        let totalItems = modes.length;
+        
+        let createItem = (mode, index, type, position) => {
+            let li = document.createElement('li');
+            li.className = 'drum-item';
+            li.textContent = mode.title;
+            li.dataset.index = index;
+            li.dataset.type = type;
+            li.dataset.position = position;
+            li.addEventListener('click', () => {
+                jumpTo(parseInt(li.dataset.position, 10));
+            });
+            return li;
+        };
+
+        modes.forEach((mode, i) => drumList.appendChild(createItem(mode, i, 'clone-end', drumList.children.length)));
+        modes.forEach((mode, i) => drumList.appendChild(createItem(mode, i, 'original', drumList.children.length)));
+        modes.forEach((mode, i) => drumList.appendChild(createItem(mode, i, 'clone-start', drumList.children.length)));
+
+        modes.forEach(mode => {
+            let preload = new Image();
+            preload.src = mode.image;
+        });
+
+        currentIndex = modes.length; 
+        updateDrumPosition(false);
+        updateContent(false);
+    }
+
+    function jumpTo(index) {
+        if (isAnimating) return;
+        currentIndex = index;
+        updateDrumPosition(false);
+        updateContent(true);
+    }
+
+    function move(direction) {
+        if (isAnimating) return;
+        isAnimating = true;
+        if (direction === 'up') currentIndex--;
+        else currentIndex++;
+
+        updateDrumPosition(true);
+        updateContent(true);
+        
+        setTimeout(() => {
+            checkInfiniteLoop();
+            isAnimating = false;
+        }, 400);
+    }
+
+    function checkInfiniteLoop() {
+        let totalOriginals = modes.length;
+        if (currentIndex >= totalOriginals * 2) {
+            let newIndex = currentIndex - totalOriginals;
+            drumList.style.transition = 'none';
+            currentIndex = newIndex;
+            updateDrumPosition(false);
+            void drumList.offsetWidth;
+            drumList.style.transition = 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
+        }
+        else if (currentIndex < totalOriginals) {
+            let newIndex = currentIndex + totalOriginals;
+            drumList.style.transition = 'none';
+            currentIndex = newIndex;
+            updateDrumPosition(false);
+            void drumList.offsetWidth;
+            drumList.style.transition = 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
+        }
+    }
+
+    function updateDrumPosition(animate) {
+        let items = document.querySelectorAll('.drum-item');
+        let windowHeight = itemHeight * visibleItems;
+        let offset = (windowHeight / 2) - (itemHeight / 2);
+        let translateY = offset - (currentIndex * itemHeight);
+
+        if (animate) drumList.style.transition = 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)';
+        else drumList.style.transition = 'none';
+
+        drumList.style.transform = `translateY(${translateY}px)`;
+
+        items.forEach((item, idx) => {
+            if (idx === currentIndex) item.classList.add('active');
+            else item.classList.remove('active');
+        });
+    }
+
+    function updateContent(animate) {
+        let dataIndex = currentIndex % modes.length;
+        if (dataIndex === lastDataIndex && !animate) return;
+        
+        let mode = modes[dataIndex];
+        lastDataIndex = dataIndex;
+
+        if (animate) {
+            contentWrapper.classList.add('fade-out');
+            modeTitle.textContent = mode.title;
+            modeDesc.textContent = mode.desc;
+            modeImg.src = mode.image;
+            rulesBtn.classList.toggle('hidden', mode.id !== 'segi' && mode.id !== '4p');
+            requestAnimationFrame(() => contentWrapper.classList.remove('fade-out'));
+        } else {
+            modeTitle.textContent = mode.title;
+            modeDesc.textContent = mode.desc;
+            modeImg.src = mode.image;
+            rulesBtn.classList.toggle('hidden', mode.id !== 'segi' && mode.id !== '4p');
+            contentWrapper.classList.remove('fade-out');
+        }
+    }
+
+    function openRules() {
+        let mode = modes[currentIndex % modes.length];
+        let rules = rulesContent[mode.id];
+
+        if (rules) {
+            rulesTitle.textContent = rules.title;
+            rulesIntro.textContent = rules.intro;
+            rulesList.innerHTML = rules.items.map(item => `<li>${item}</li>`).join('');
+        } else {
+            rulesTitle.textContent = 'Правила';
+            rulesIntro.textContent = 'Правила для этого режима отсутствуют.';
+            rulesList.innerHTML = '';
+        }
+
+        rulesOverlay.classList.add('open');
+    }
+
+    function closeRules() {
+        rulesOverlay.classList.remove('open');
+    }
+
+    function openModal() {
+        step1.classList.remove('hidden');
+        stepHuman.classList.add('hidden');
+        stepBot.classList.add('hidden');
+        document.querySelector('input[name="opponent"][value="human"]').checked = true;
+        
+        modalOverlay.classList.add('open');
+    }
+
+    function closeModal() {
+        modalOverlay.classList.remove('open');
+    }
+
+    function handleNextStep() {
+        let opponent = document.querySelector('input[name="opponent"]:checked').value;
+        step1.classList.add('hidden');
+        
+        if (opponent === 'human') {
+            stepHuman.classList.remove('hidden');
+        } else {
+            stepBot.classList.remove('hidden');
+        }
+    }
+
+    function startGame(type, settings) {
+        let url = '_chessProject.html'
+        if (type === 'bot') {
+            let elo = settings.elo || 1000
+            url += `?mode=bot&elo=${encodeURIComponent(elo)}`
+        } else if (type === 'human') {
+            let minutes = settings.time || 5
+            let inc = settings.inc === '1' ? '1' : '0'
+            url += `?mode=pvp&time=${encodeURIComponent(minutes)}&inc=${encodeURIComponent(inc)}`
+        } else {
+            url += '?mode=bot&elo=1000'
+        }
+        closeModal();
+        window.location.href = url;
+    }
+
+    btnUp.addEventListener('click', () => move('up'));
+    btnDown.addEventListener('click', () => move('down'));
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp') move('up');
+        else if (e.key === 'ArrowDown') move('down');
+        else if (e.key === 'Escape') closeModal();
+    });
+
+    startBtn.addEventListener('click', () => {
+        let mode = modes[currentIndex % modes.length];
+
+        if (mode.title === 'Классические шахматы') {
+            openModal();
+        } else if (mode.id === 'segi') {
+            window.location.href = '_segi.html';
+        } else if (mode.id === '4p') {
+            window.location.href = '_4players.html';
+        } else {
+            alert(`Режим «${mode.title}» находится в разработке.`);
+        }
+    });
+
+    modalClose.addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay) closeModal();
+    });
+
+    rulesBtn.addEventListener('click', openRules);
+    rulesClose.addEventListener('click', closeRules);
+    rulesOverlay.addEventListener('click', (e) => {
+        if (e.target === rulesOverlay) closeRules();
+    });
+    btnNextStep.addEventListener('click', handleNextStep);
+
+    timeSlider.addEventListener('input', (e) => {
+        timeVal.textContent = e.target.value;
+    });
+
+    eloSlider.addEventListener('input', (e) => {
+        eloVal.textContent = e.target.value;
+    });
+
+    btnStartHuman.addEventListener('click', () => {
+        let time = timeSlider.value;
+        let inc = document.getElementById('time-inc').checked ? '1' : '0';
+        startGame('human', { time: time, inc: inc });
+    });
+
+    btnStartBot.addEventListener('click', () => {
+        let elo = eloSlider.value;
+        startGame('bot', { elo: elo });
+    });
+
+    init();
+
+    window.addEventListener('popstate', () => {
+        history.forward();
+    });
+
+</script>
+
+</body>
+</html>
+
